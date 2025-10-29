@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dotolist - Task Manager</title>
+    <style>
+        :root {
+            --primary: #4a6fa5;
+            --background: #f5f7fa;
+            --surface: #ffffff;
+            --text: #333333;
+            --text-secondary: #666666;
+            --border: #e0e0e0;
+            --completed: #4caf50;
+            --rejected: #f44336;
+            --working: #ff9800;
+            --shadow: rgba(0, 0, 0, 0.1);
+        }
+
+        .dark-mode {
+            --primary: #5e81ac;
+            --background: #1a1a1a;
+            --surface: #2d2d2d;
+            --text: #f0f0f0;
+            --text-secondary: #b0b0b0;
+            --border: #444444;
+            --shadow: rgba(0, 0, 0, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 15px 0;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #e0e0e0;
+        }
+
+        .dark-mode button:hover {
+            background: #444;
+        }
+
+        .search-container {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface);
+            color: var(--text);
+            box-shadow: 0 2px 5px var(--shadow);
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .task {
+            background: var(--surface);
+            border-radius: 4px;
+            padding: 15px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 5px var(--shadow);
+        }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .task-name {
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .complete-btn {
+            background: #e8f5e9;
+            color: var(--completed);
+            border: 1px solid #c8e6c9;
+        }
+
+        .reject-btn {
+            background: #ffebee;
+            color: var(--rejected);
+            border: 1px solid #ffcdd2;
+        }
+
+        .work-btn {
+            background: #fff3e0;
+            color: var(--working);
+            border: 1px solid #ffe0b2;
+        }
+
+        .task-details {
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+            margin-top: 10px;
+            display: none;
+        }
+
+        .task-details.show {
+            display: block;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .detail-item {
+            padding: 8px;
+            background: rgba(0,0,0,0.03);
+            border-radius: 4px;
+        }
+
+        .dark-mode .detail-item {
+            background: rgba(255,255,255,0.05);
+        }
+
+        .detail-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .detail-value {
+            font-weight: 500;
+        }
+
+        .task.completed .task-name {
+            text-decoration: line-through;
+            color: var(--completed);
+        }
+
+        .task.rejected .task-name {
+            text-decoration: line-through;
+            color: var(--rejected);
+        }
+
+        .task.worked-on .task-name {
+            color: var(--working);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        .import-export {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .github-link {
+            color: var(--text);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .github-link:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 600px) {
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            header {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">dotolist</div>
+            <div class="controls">
+                <button id="theme-toggle">Dark Mode</button>
+                <a href="#" class="github-link">GitHub</a>
+                <button id="export-btn">Export</button>
+                <button id="import-btn">Import</button>
+            </div>
+        </header>
+
+        <div class="search-container">
+            <input type="text" class="search-box" id="task-input" placeholder="Add a new task...">
+        </div>
+
+        <div class="task-list" id="task-list">
+            <!-- Tasks will be added here dynamically -->
+            <div class="empty-state" id="empty-state">
+                <h3>No tasks yet</h3>
+                <p>Add your first task to get started</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Task management
+        let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+        
+        // DOM elements
+        const taskInput = document.getElementById('task-input');
+        const taskList = document.getElementById('task-list');
+        const emptyState = document.getElementById('empty-state');
+        const themeToggle = document.getElementById('theme-toggle');
+        const exportBtn = document.getElementById('export-btn');
+        const importBtn = document.getElementById('import-btn');
+
+        // Check theme preference
+        const isDarkMode = localStorage.getItem('darkMode') === 'true';
+        if (isDarkMode) {
+            document.body.classList.add('dark-mode');
+            themeToggle.textContent = 'Light Mode';
+        }
+
+        // Theme toggle
+        themeToggle.addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            localStorage.setItem('darkMode', isDark);
+            themeToggle.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+        });
+
+        // Add task
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && taskInput.value.trim() !== '') {
+                addTask(taskInput.value.trim());
+                taskInput.value = '';
+            }
+        });
+
+        // Export tasks
+        exportBtn.addEventListener('click', () => {
+            const dataStr = JSON.stringify(tasks, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = 'dotolist-tasks.json';
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+        });
+
+        // Import tasks
+        importBtn.addEventListener('click', () => {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'application/json';
+            
+            input.onchange = e => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    try {
+                        const importedTasks = JSON.parse(e.target.result);
+                        if (Array.isArray(importedTasks)) {
+                            tasks = importedTasks;
+                            saveTasks();
+                            renderTasks();
+                        } else {
+                            alert('Invalid file format');
+                        }
+                    } catch (error) {
+                        alert('Error reading file');
+                    }
+                };
+                
+                reader.readAsText(file);
+            };
+            
+            input.click();
+        });
+
+        // Add new task
+        function addTask(name) {
+            const newTask = {
+                id: Date.now(),
+                name,
+                completed: false,
+                rejected: false,
+                workedOn: false,
+                createdAt: new Date().toISOString(),
+                daysWorked: [],
+                streak: 0,
+                maxStreak: 0
+            };
+            
+            tasks.unshift(newTask);
+            saveTasks();
+            renderTasks();
+        }
+
+        // Save tasks to localStorage
+        function saveTasks() {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+        }
+
+        // Check if date is before 4 AM
+        function isBefore4AM(date) {
+            const hour = new Date(date).getHours();
+            return hour < 4;
+        }
+
+        // Format date for display
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString();
+        }
+
+        // Update task status
+        function updateTaskStatus(taskId, status) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            const today = new Date();
+            const todayStr = today.toISOString().split('T')[0];
+            const today4AM = new Date(today);
+            today4AM.setHours(4, 0, 0, 0);
+            
+            // If it's before 4 AM, consider it as yesterday
+            const currentDate = today < today4AM ? 
+                new Date(today.getTime() - 24*60*60*1000).toISOString().split('T')[0] : 
+                todayStr;
+
+            if (status === 'complete') {
+                task.completed = true;
+                task.rejected = false;
+            } else if (status === 'reject') {
+                task.rejected = true;
+                task.completed = false;
+            } else if (status === 'work') {
+                // Add today to days worked if not already added
+                if (!task.daysWorked.includes(currentDate)) {
+                    task.daysWorked.push(currentDate);
+                    task.daysWorked.sort();
+                    
+                    // Calculate streak
+                    const sortedDays = [...task.daysWorked].map(d => new Date(d));
+                    sortedDays.sort((a, b) => a - b);
+                    
+                    let streak = 1;
+                    let maxStreak = 1;
+                    
+                    for (let i = 1; i < sortedDays.length; i++) {
+                        const diffTime = sortedDays[i] - sortedDays[i-1];
+                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                        
+                        if (diffDays === 1) {
+                            streak++;
+                        } else if (diffDays > 1) {
+                            maxStreak = Math.max(maxStreak, streak);
+                            streak = 1;
+                        }
+                    }
+                    
+                    maxStreak = Math.max(maxStreak, streak);
+                    task.streak = streak;
+                    task.maxStreak = maxStreak;
+                }
+                
+                task.workedOn = true;
+            }
+            
+            saveTasks();
+            renderTasks();
+        }
+
+        // Toggle task details
+        function toggleTaskDetails(taskId) {
+            const taskElement = document.querySelector(`[data-id="${taskId}"]`);
+            const details = taskElement.querySelector('.task-details');
+            details.classList.toggle('show');
+        }
+
+        // Render tasks
+        function renderTasks() {
+            if (tasks.length === 0) {
+                emptyState.style.display = 'block';
+                taskList.innerHTML = '';
+                taskList.appendChild(emptyState);
+                return;
+            }
+            
+            emptyState.style.display = 'none';
+            taskList.innerHTML = '';
+            
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.className = `task ${task.completed ? 'completed' : ''} ${task.rejected ? 'rejected' : ''} ${task.workedOn ? 'worked-on' : ''}`;
+                taskElement.dataset.id = task.id;
+                
+                taskElement.innerHTML = `
+                    <div class="task-header">
+                        <div class="task-name">${task.name}</div>
+                        <div class="task-actions">
+                            <button class="action-btn complete-btn" data-action="complete">
+                                <span>✓</span> Complete
+                            </button>
+                            <button class="action-btn reject-btn" data-action="reject">
+                                <span>✕</span> Reject
+                            </button>
+                            <button class="action-btn work-btn" data-action="work">
+                                <span>⚙️</span> Work on it
+                            </button>
+                        </div>
+                    </div>
+                    <div class="task-details">
+                        <div class="details-grid">
+                            <div class="detail-item">
+                                <div class="detail-label">Created</div>
+                                <div class="detail-value">${formatDate(task.createdAt)}</div>
+                            </div>
+                            <div class="detail-item">
+                                <div class="detail-label">Days Worked</div>
+                                <div class="detail-value">${task.daysWorked.length}</div>
+                            </div>
+                            <div class="detail-item">
+                                <div class="detail-label">Current Streak</div>
+                                <div class="detail-value">${task.streak} days</div>
+                            </div>
+                            <div class="detail-item">
+                                <div class="detail-label">Max Streak</div>
+                                <div class="detail-value">${task.maxStreak} days</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Add event listeners
+                taskElement.querySelector('.complete-btn').addEventListener('click', () => {
+                    updateTaskStatus(task.id, 'complete');
+                });
+                
+                taskElement.querySelector('.reject-btn').addEventListener('click', () => {
+                    updateTaskStatus(task.id, 'reject');
+                });
+                
+                taskElement.querySelector('.work-btn').addEventListener('click', () => {
+                    updateTaskStatus(task.id, 'work');
+                });
+                
+                taskElement.addEventListener('click', (e) => {
+                    if (!e.target.classList.contains('action-btn')) {
+                        toggleTaskDetails(task.id);
+                    }
+                });
+                
+                taskList.appendChild(taskElement);
+            });
+        }
+
+        // Initialize
+        renderTasks();
+    </script>
+</body>
+</html>

@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dotolist - Task Manager</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/4.1.0/cdn.min.js"></script>
+    <style>
+        :root {
+            --primary: #4a6fa5;
+            --background: #f5f7fa;
+            --surface: #ffffff;
+            --text: #333333;
+            --text-secondary: #666666;
+            --border: #e0e0e0;
+            --completed: #4caf50;
+            --rejected: #f44336;
+            --working: #ff9800;
+            --shadow: rgba(0, 0, 0, 0.1);
+        }
+
+        .dark-mode {
+            --primary: #5e81ac;
+            --background: #1a1a1a;
+            --surface: #2d2d2d;
+            --text: #f0f0f0;
+            --text-secondary: #b0b0b0;
+            --border: #444444;
+            --shadow: rgba(0, 0, 0, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 15px 0;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        button:hover {
+            background: #e0e0e0;
+        }
+
+        .dark-mode button:hover {
+            background: #444;
+        }
+
+        .search-container {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface);
+            color: var(--text);
+            box-shadow: 0 2px 5px var(--shadow);
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .task {
+            background: var(--surface);
+            border-radius: 4px;
+            padding: 15px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 5px var(--shadow);
+        }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .task-name {
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            position: relative;
+        }
+
+        .action-btn .tooltip {
+            visibility: hidden;
+            opacity: 0;
+            background: var(--text);
+            color: var(--surface);
+            text-align: center;
+            border-radius: 4px;
+            padding: 5px 10px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            transition: opacity 0.2s;
+            font-size: 12px;
+        }
+
+        .action-btn:hover .tooltip {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .complete-btn {
+            background: #e8f5e9;
+            color: var(--completed);
+            border: 1px solid #c8e6c9;
+        }
+
+        .reject-btn {
+            background: #ffebee;
+            color: var(--rejected);
+            border: 1px solid #ffcdd2;
+        }
+
+        .work-btn {
+            background: #fff3e0;
+            color: var(--working);
+            border: 1px solid #ffe0b2;
+        }
+
+        .task-details {
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+            margin-top: 10px;
+            display: none;
+        }
+
+        .task-details.show {
+            display: block;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .detail-item {
+            padding: 8px;
+            background: rgba(0,0,0,0.03);
+            border-radius: 4px;
+        }
+
+        .dark-mode .detail-item {
+            background: rgba(255,255,255,0.05);
+        }
+
+        .detail-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .detail-value {
+            font-weight: 500;
+        }
+
+        .task.completed .task-name {
+            text-decoration: line-through;
+            color: var(--completed);
+        }
+
+        .task.rejected .task-name {
+            text-decoration: line-through;
+            color: var(--rejected);
+        }
+
+        .task.worked-on .task-name {
+            color: var(--working);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        .import-export {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .github-link {
+            color: var(--text);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .github-link:hover {
+            text-decoration: underline;
+        }
+
+        .work-input-container {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .work-input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .work-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .changes-list {
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+        }
+
+        .change-item {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .dark-mode .change-item {
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .change-item:last-child {
+            border-bottom: none;
+        }
+
+        .change-text {
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .change-time {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        @media (max-width: 600px) {
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            header {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">dotolist</div>
+            <div class="controls">
+                <button id="theme-toggle" title="Toggle Dark Mode">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <a href="#" class="github-link">
+                    <i class="fab fa-github"></i> GitHub
+                </a>
+                <button id="export-btn" title="Export Tasks">
+                    <i class="fas fa-file-export"></i>
+                </button>
+                <button id="import-btn" title="Import Tasks">
+                    <i class="fas fa-file-import"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="search-container">
+            <input type="text" class="search-box" id="task-input" placeholder="Add a new task...">
+        </div>
+
+        <div class="task-list" id="task-list">
+            <!-- Tasks will be added here dynamically -->
+            <div class="empty-state" id="empty-state">
+                <h3>No tasks yet</h3>
+                <p>Add your first task to get started</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Task management
+        let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+        
+        // DOM elements
+        const taskInput = document.getElementById('task-input');
+        const taskList = document.getElementById('task-list');
+        const emptyState = document.getElementById('empty-state');
+        const themeToggle = document.getElementById('theme-toggle');
+        const exportBtn = document.getElementById('export-btn');
+        const importBtn = document.getElementById('import-btn');
+
+        // Check theme preference
+        const isDarkMode = localStorage.getItem('darkMode') === 'true';
+        if (isDarkMode) {
+            document.body.classList.add('dark-mode');
+            themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+        }
+
+        // Set up hourly check
+        function setupHourlyCheck() {
+            // Run immediately
+            checkAndResetWorkedStatus();
+            
+            // Then run every minute to check if we need to reset
+            setInterval(() => {
+                checkAndResetWorkedStatus();
+            }, 60000); // Check every minute
+        }
+
+        // Get today's date in YYYY-MM-DD format
+        function getTodayStr() {
+            const today = new Date();
+            return today.toISOString().split('T')[0];
+        }
+
+        // Get yesterday's date in YYYY-MM-DD format
+        function getYesterdayStr() {
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            return yesterday.toISOString().split('T')[0];
+        }
+
+        // Check if we need to reset worked status
+        function checkAndResetWorkedStatus() {
+            const now = new Date();
+            const hour = now.getHours();
+            const minutes = now.getMinutes();
+            const todayStr = getTodayStr();
+            const lastResetDate = localStorage.getItem('lastResetDate');
+            
+            // If it's 4 AM or later and we haven't reset today yet
+            if (hour >= 4 && lastResetDate !== todayStr) {
+                tasks.forEach(task => {
+                    if (task.status === 'active') {
+                        task.workedOnToday = false;
+                    }
+                });
+                
+                // Mark that we've reset for today
+                localStorage.setItem('lastResetDate', todayStr);
+                saveTasks();
+                renderTasks(); // Re-render to update UI
+            }
+        }
+
+        // Theme toggle
+        themeToggle.addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            localStorage.setItem('darkMode', isDark);
+            themeToggle.innerHTML = isDark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        });
+
+        // Add task
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && taskInput.value.trim() !== '') {
+                addTask(taskInput.value.trim());
+                taskInput.value = '';
+            }
+        });
+
+        // Export tasks
+        exportBtn.addEventListener('click', () => {
+            const dataStr = JSON.stringify(tasks, null, 2);
+            const dataUri = 'application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = 'dotolist-tasks.json';
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+        });
+
+        // Import tasks
+        importBtn.addEventListener('click', () => {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'application/json';
+            
+            input.onchange = e => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    try {
+                        const importedTasks = JSON.parse(e.target.result);
+                        if (Array.isArray(importedTasks)) {
+                            tasks = importedTasks;
+                            // Ensure all tasks have changes array
+                            tasks.forEach(task => {
+                                if (!task.changes) {
+                                    task.changes = [];
+                                }
+                            });
+                            saveTasks();
+                            renderTasks();
+                        } else {
+                            alert('Invalid file format');
+                        }
+                    } catch (error) {
+                        alert('Error reading file');
+                    }
+                };
+                
+                reader.readAsText(file);
+            };
+            
+            input.click();
+        });
+
+        // Add new task
+        function addTask(name) {
+            const newTask = {
+                id: Date.now(),
+                name,
+                status: 'active', // 'active', 'completed', 'rejected'
+                createdAt: new Date().toISOString(),
+                daysWorked: [],
+                streak: 0,
+                maxStreak: 0,
+                workedOnToday: false,
+                changes: [] // Array to store changes
+            };
+            
+            tasks.unshift(newTask);
+            saveTasks();
+            renderTasks();
+        }
+
+        // Save tasks to localStorage
+        function saveTasks() {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+        }
+
+        // Format date for display
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString();
+        }
+
+        // Format date as relative time
+        function formatRelativeTime(dateString) {
+            const date = new Date(dateString);
+            return dateFns.formatDistanceToNow(date, { addSuffix: true });
+        }
+
+        // Update task status
+        function updateTaskStatus(taskId, status, changeText = null) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            if (status === 'complete') {
+                task.status = 'completed';
+            } else if (status === 'reject') {
+                task.status = 'rejected';
+            } else if (status === 'work') {
+                const now = new Date();
+                const hour = now.getHours();
+                const todayStr = getTodayStr();
+                const yesterdayStr = getYesterdayStr();
+                
+                // Determine the date to use based on time
+                let dateToUse = todayStr;
+                if (hour < 4) {
+                    dateToUse = yesterdayStr;
+                }
+
+                // Add the date to days worked if not already added
+                if (!task.daysWorked.includes(dateToUse)) {
+                    task.daysWorked.push(dateToUse);
+                    task.daysWorked.sort();
+                    
+                    // Calculate streak
+                    const sortedDays = [...task.daysWorked].map(d => new Date(d));
+                    sortedDays.sort((a, b) => a - b);
+                    
+                    let streak = 1;
+                    let maxStreak = 1;
+                    
+                    for (let i = 1; i < sortedDays.length; i++) {
+                        const diffTime = sortedDays[i] - sortedDays[i-1];
+                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                        
+                        if (diffDays === 1) {
+                            streak++;
+                        } else if (diffDays > 1) {
+                            maxStreak = Math.max(maxStreak, streak);
+                            streak = 1;
+                        }
+                    }
+                    
+                    maxStreak = Math.max(maxStreak, streak);
+                    task.streak = streak;
+                    task.maxStreak = maxStreak;
+                }
+                
+                task.workedOnToday = true;
+                
+                // Add change to history if provided
+                if (changeText) {
+                    // Ensure changes array exists
+                    if (!task.changes) {
+                        task.changes = [];
+                    }
+                    task.changes.push({
+                        text: changeText,
+                        timestamp: new Date().toISOString()
+                    });
+                }
+            }
+            
+            saveTasks();
+            renderTasks();
+        }
+
+        // Toggle task details
+        function toggleTaskDetails(taskId) {
+            const taskElement = document.querySelector(`[data-id="${taskId}"]`);
+            const details = taskElement.querySelector('.task-details');
+            details.classList.toggle('show');
+        }
+
+        // Create DOM element helper
+        function createElement(tag, props = {}, ...children) {
+            const element = document.createElement(tag);
+            
+            // Set attributes
+            Object.keys(props).forEach(key => {
+                if (key.startsWith('on') && typeof props[key] === 'function') {
+                    element.addEventListener(key.slice(2).toLowerCase(), props[key]);
+                } else if (key === 'className') {
+                    element.className = props[key];
+                } else if (key === 'textContent') {
+                    element.textContent = props[key];
+                } else {
+                    element.setAttribute(key, props[key]);
+                }
+            });
+            
+            // Append children
+            children.forEach(child => {
+                if (typeof child === 'string' || typeof child === 'number') {
+                    element.appendChild(document.createTextNode(child));
+                } else {
+                    element.appendChild(child);
+                }
+            });
+            
+            return element;
+        }
+
+        // Render tasks
+        function renderTasks() {
+            // Check if we need to reset worked status
+            checkAndResetWorkedStatus();
+            
+            // Filter out completed and rejected tasks
+            const activeTasks = tasks.filter(task => task.status === 'active');
+            
+            if (activeTasks.length === 0) {
+                emptyState.style.display = 'block';
+                taskList.innerHTML = '';
+                taskList.appendChild(emptyState);
+                return;
+            }
+            
+            emptyState.style.display = 'none';
+            taskList.innerHTML = '';
+            
+            activeTasks.forEach(task => {
+                const taskElement = createElement('div', {
+                    className: `task ${task.status === 'completed' ? 'completed' : ''} ${task.status === 'rejected' ? 'rejected' : ''} ${task.workedOnToday ? 'worked-on' : ''}`,
+                    'data-id': task.id
+                });
+                
+                const taskHeader = createElement('div', { className: 'task-header' });
+                
+                const taskName = createElement('div', { className: 'task-name' }, task.name);
+                
+                const taskActions = createElement('div', { className: 'task-actions' });
+                
+                // Complete button with tooltip
+                const completeBtn = createElement('button', {
+                    className: 'action-btn complete-btn',
+                    onclick: (e) => {
+                        e.stopPropagation();
+                        updateTaskStatus(task.id, 'complete');
+                    }
+                });
+                completeBtn.innerHTML = '<i class="fas fa-check"></i> <span class="tooltip">Complete</span>';
+                
+                // Reject button with tooltip
+                const rejectBtn = createElement('button', {
+                    className: 'action-btn reject-btn',
+                    onclick: (e) => {
+                        e.stopPropagation();
+                        updateTaskStatus(task.id, 'reject');
+                    }
+                });
+                rejectBtn.innerHTML = '<i class="fas fa-times"></i> <span class="tooltip">Reject</span>';
+                
+                // Work button with tooltip
+                const workBtn = createElement('button', {
+                    className: 'action-btn work-btn',
+                    onclick: (e) => {
+                        e.stopPropagation();
+                        updateTaskStatus(task.id, 'work');
+                    }
+                });
+                workBtn.innerHTML = '<i class="fas fa-tools"></i> <span class="tooltip">Work on it</span>';
+                
+                taskActions.appendChild(completeBtn);
+                taskActions.appendChild(rejectBtn);
+                taskActions.appendChild(workBtn);
+                
+                taskHeader.appendChild(taskName);
+                taskHeader.appendChild(taskActions);
+                
+                // Work input container
+                const workInputContainer = createElement('div', { className: 'work-input-container' });
+                
+                const workInput = createElement('input', {
+                    type: 'text',
+                    className: 'work-input',
+                    placeholder: 'What did you work on?'
+                });
+                
+                const workSubmitBtn = createElement('button', {
+                    onclick: (e) => {
+                        e.stopPropagation();
+                        if (workInput.value.trim()) {
+                            updateTaskStatus(task.id, 'work', workInput.value.trim());
+                            workInput.value = '';
+                        }
+                    }
+                });
+                workSubmitBtn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+                
+                workInputContainer.appendChild(workInput);
+                workInputContainer.appendChild(workSubmitBtn);
+                
+                const taskDetails = createElement('div', { className: 'task-details' });
+                
+                const detailsGrid = createElement('div', { className: 'details-grid' });
+                
+                const createdItem = createElement('div', { className: 'detail-item' },
+                    createElement('div', { className: 'detail-label' }, 'Created'),
+                    createElement('div', { className: 'detail-value' }, formatDate(task.createdAt))
+                );
+                
+                const daysWorkedItem = createElement('div', { className: 'detail-item' },
+                    createElement('div', { className: 'detail-label' }, 'Days Worked'),
+                    createElement('div', { className: 'detail-value' }, task.daysWorked.length)
+                );
+                
+                const streakItem = createElement('div', { className: 'detail-item' },
+                    createElement('div', { className: 'detail-label' }, 'Current Streak'),
+                    createElement('div', { className: 'detail-value' }, `${task.streak} days`)
+                );
+                
+                const maxStreakItem = createElement('div', { className: 'detail-item' },
+                    createElement('div', { className: 'detail-label' }, 'Max Streak'),
+                    createElement('div', { className: 'detail-value' }, `${task.maxStreak} days`)
+                );
+                
+                detailsGrid.appendChild(createdItem);
+                detailsGrid.appendChild(daysWorkedItem);
+                detailsGrid.appendChild(streakItem);
+                detailsGrid.appendChild(maxStreakItem);
+                
+                // Changes list
+                const changesList = createElement('div', { className: 'changes-list' });
+                
+                // Ensure changes array exists
+                if (!task.changes) {
+                    task.changes = [];
+                }
+                
+                if (task.changes.length > 0) {
+                    // Sort changes by timestamp (newest first)
+                    const sortedChanges = [...task.changes].sort((a, b) => 
+                        new Date(b.timestamp) - new Date(a.timestamp)
+                    );
+                    
+                    sortedChanges.forEach(change => {
+                        const changeItem = createElement('div', { className: 'change-item' });
+                        const changeText = createElement('div', { className: 'change-text' }, change.text);
+                        const changeTime = createElement('div', { className: 'change-time' }, 
+                            formatRelativeTime(change.timestamp)
+                        );
+                        
+                        changeItem.appendChild(changeText);
+                        changeItem.appendChild(changeTime);
+                        changesList.appendChild(changeItem);
+                    });
+                }
+                
+                taskDetails.appendChild(detailsGrid);
+                taskDetails.appendChild(changesList);
+                
+                taskElement.appendChild(taskHeader);
+                taskElement.appendChild(workInputContainer);
+                taskElement.appendChild(taskDetails);
+                
+                taskElement.addEventListener('click', (e) => {
+                    if (!e.target.classList.contains('action-btn') && 
+                        !e.target.classList.contains('work-input') &&
+                        !e.target.classList.contains('fa-paper-plane') &&
+                        !e.target.parentElement.classList.contains('fa-paper-plane')) {
+                        toggleTaskDetails(task.id);
+                    }
+                });
+                
+                taskList.appendChild(taskElement);
+            });
+        }
+
+        // Initialize
+        setupHourlyCheck();
+        renderTasks();
+    </script>
+</body>
+</html>

@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dotolist - Task Manager</title>
+    <script src="https://unpkg.com/@cycle/dom@22.0.0/dist/cycle-dom.min.js"></script>
+    <script src="https://unpkg.com/@cycle/run@5.7.0/dist/cycle-run.min.js"></script>
+    <script src="https://unpkg.com/xstream@11.14.0/dist/xstream.min.js"></script>
+    <style>
+        :root {
+            --primary: #4a6fa5;
+            --background: #f5f7fa;
+            --surface: #ffffff;
+            --text: #333333;
+            --text-secondary: #666666;
+            --border: #e0e0e0;
+            --completed: #4caf50;
+            --rejected: #f44336;
+            --working: #ff9800;
+            --shadow: rgba(0, 0, 0, 0.1);
+        }
+
+        .dark-mode {
+            --primary: #5e81ac;
+            --background: #1a1a1a;
+            --surface: #2d2d2d;
+            --text: #f0f0f0;
+            --text-secondary: #b0b0b0;
+            --border: #444444;
+            --shadow: rgba(0, 0, 0, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 15px 0;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #e0e0e0;
+        }
+
+        .dark-mode button:hover {
+            background: #444;
+        }
+
+        .search-container {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface);
+            color: var(--text);
+            box-shadow: 0 2px 5px var(--shadow);
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .task {
+            background: var(--surface);
+            border-radius: 4px;
+            padding: 15px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 5px var(--shadow);
+        }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .task-name {
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .complete-btn {
+            background: #e8f5e9;
+            color: var(--completed);
+            border: 1px solid #c8e6c9;
+        }
+
+        .reject-btn {
+            background: #ffebee;
+            color: var(--rejected);
+            border: 1px solid #ffcdd2;
+        }
+
+        .work-btn {
+            background: #fff3e0;
+            color: var(--working);
+            border: 1px solid #ffe0b2;
+        }
+
+        .task-details {
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+            margin-top: 10px;
+            display: none;
+        }
+
+        .task-details.show {
+            display: block;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .detail-item {
+            padding: 8px;
+            background: rgba(0,0,0,0.03);
+            border-radius: 4px;
+        }
+
+        .dark-mode .detail-item {
+            background: rgba(255,255,255,0.05);
+        }
+
+        .detail-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .detail-value {
+            font-weight: 500;
+        }
+
+        .task.completed .task-name {
+            text-decoration: line-through;
+            color: var(--completed);
+        }
+
+        .task.rejected .task-name {
+            text-decoration: line-through;
+            color: var(--rejected);
+        }
+
+        .task.worked-on .task-name {
+            color: var(--working);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        .import-export {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .github-link {
+            color: var(--text);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .github-link:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 600px) {
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            header {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script>
+        const {div, input, button, h1, h3, p, a, span, makeDOMDriver} = CycleDOM;
+        const {run} = CycleRun;
+        const xs = xstream.default;
+
+        function main(sources) {
+            // Initial tasks from localStorage
+            const initialTasks = JSON.parse(localStorage.getItem('tasks')) || [];
+            const isDarkMode = localStorage.getItem('darkMode') === 'true';
+            
+            // Stream of new tasks from input
+            const newTask$ = sources.DOM.select('#task-input').events('keydown')
+                .filter(ev => ev.key === 'Enter' && ev.target.value.trim() !== '')
+                .map(ev => ({
+                    id: Date.now(),
+                    name: ev.target.value.trim(),
+                    completed: false,
+                    rejected: false,
+                    workedOn: false,
+                    createdAt: new Date().toISOString(),
+                    daysWorked: [],
+                    streak: 0,
+                    maxStreak: 0
+                }))
+                .startWith(null)
+                .filter(task => task !== null);
+            
+            // Stream of task status updates
+            const taskStatus$ = xs.merge(
+                sources.DOM.select('.complete-btn').events('click').map(ev => ({
+                    id: parseInt(ev.target.closest('.task').dataset.id),
+                    status: 'complete'
+                })),
+                sources.DOM.select('.reject-btn').events('click').map(ev => ({
+                    id: parseInt(ev.target.closest('.task').dataset.id),
+                    status: 'reject'
+                })),
+                sources.DOM.select('.work-btn').events('click').map(ev => ({
+                    id: parseInt(ev.target.closest('.task').dataset.id),
+                    status: 'work'
+                }))
+            );
+            
+            // Stream of task detail toggles
+            const taskDetailToggle$ = sources.DOM.select('.task').events('click')
+                .filter(ev => !ev.target.classList.contains('action-btn'))
+                .map(ev => parseInt(ev.target.closest('.task').dataset.id));
+            
+            // Stream of theme toggle
+            const themeToggle$ = sources.DOM.select('#theme-toggle').events('click')
+                .map(() => null);
+            
+            // Stream of export clicks
+            const exportClick$ = sources.DOM.select('#export-btn').events('click')
+                .map(() => null);
+            
+            // Stream of import clicks
+            const importClick$ = sources.DOM.select('#import-btn').events('click')
+                .map(() => null);
+            
+            // Combine all task changes
+            const allTasks$ = xs.merge(
+                newTask$.map(task => tasks => [task, ...tasks]),
+                taskStatus$.map(update => tasks => {
+                    return tasks.map(task => {
+                        if (task.id === update.id) {
+                            const today = new Date();
+                            const todayStr = today.toISOString().split('T')[0];
+                            const today4AM = new Date(today);
+                            today4AM.setHours(4, 0, 0, 0);
+                            
+                            // If it's before 4 AM, consider it as yesterday
+                            const currentDate = today < today4AM ? 
+                                new Date(today.getTime() - 24*60*60*1000).toISOString().split('T')[0] : 
+                                todayStr;
+                            
+                            if (update.status === 'complete') {
+                                return {...task, completed: true, rejected: false, workedOn: false};
+                            } else if (update.status === 'reject') {
+                                return {...task, rejected: true, completed: false, workedOn: false};
+                            } else if (update.status === 'work') {
+                                // Add today to days worked if not already added
+                                let updatedDays = [...task.daysWorked];
+                                if (!updatedDays.includes(currentDate)) {
+                                    updatedDays.push(currentDate);
+                                    updatedDays.sort();
+                                    
+                                    // Calculate streak
+                                    const sortedDays = [...updatedDays].map(d => new Date(d));
+                                    sortedDays.sort((a, b) => a - b);
+                                    
+                                    let streak = 1;
+                                    let maxStreak = 1;
+                                    
+                                    for (let i = 1; i < sortedDays.length; i++) {
+                                        const diffTime = sortedDays[i] - sortedDays[i-1];
+                                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                                        
+                                        if (diffDays === 1) {
+                                            streak++;
+                                        } else if (diffDays > 1) {
+                                            maxStreak = Math.max(maxStreak, streak);
+                                            streak = 1;
+                                        }
+                                    }
+                                    
+                                    maxStreak = Math.max(maxStreak, streak);
+                                    return {
+                                        ...task,
+                                        daysWorked: updatedDays,
+                                        streak,
+                                        maxStreak,
+                                        workedOn: true,
+                                        completed: false,
+                                        rejected: false
+                                    };
+                                }
+                            }
+                        }
+                        return task;
+                    });
+                }),
+                exportClick$.map(() => tasks => {
+                    // Export tasks
+                    const dataStr = JSON.stringify(tasks, null, 2);
+                    const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+                    
+                    const exportFileDefaultName = 'dotolist-tasks.json';
+                    
+                    const linkElement = document.createElement('a');
+                    linkElement.setAttribute('href', dataUri);
+                    linkElement.setAttribute('download', exportFileDefaultName);
+                    linkElement.click();
+                    
+                    return tasks;
+                }),
+                importClick$.map(() => tasks => {
+                    // Import tasks
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = 'application/json';
+                    
+                    input.onchange = e => {
+                        const file = e.target.files[0];
+                        const reader = new FileReader();
+                        
+                        reader.onload = function(e) {
+                            try {
+                                const importedTasks = JSON.parse(e.target.result);
+                                if (Array.isArray(importedTasks)) {
+                                    localStorage.setItem('tasks', JSON.stringify(importedTasks));
+                                    window.location.reload();
+                                } else {
+                                    alert('Invalid file format');
+                                }
+                            } catch (error) {
+                                alert('Error reading file');
+                            }
+                        };
+                        
+                        reader.readAsText(file);
+                    };
+                    
+                    input.click();
+                    return tasks;
+                })
+            ).fold((tasks, updateFn) => {
+                const newTasks = updateFn(tasks);
+                localStorage.setItem('tasks', JSON.stringify(newTasks));
+                return newTasks;
+            }, initialTasks);
+            
+            // Theme toggle stream
+            const themeToggleState$ = xs.merge(
+                themeToggle$.map(() => state => !state),
+                xs.of(isDarkMode).take(1)
+            ).fold((state, toggleFn) => {
+                const newState = typeof toggleFn === 'function' ? toggleFn(state) : toggleFn;
+                localStorage.setItem('darkMode', newState);
+                return newState;
+            }, isDarkMode);
+            
+            // Stream to toggle task details
+            const taskDetailsVisibility$ = taskDetailToggle$
+                .fold((visibility, taskId) => {
+                    const newVisibility = {...visibility};
+                    newVisibility[taskId] = !newVisibility[taskId];
+                    return newVisibility;
+                }, {});
+            
+            // VTree stream
+            const vtree$ = xs.combine(allTasks$, themeToggleState$, taskDetailsVisibility$)
+                .map(([tasks, isDark, detailsVisibility]) => {
+                    // Apply dark mode class to body
+                    if (isDark) {
+                        document.body.classList.add('dark-mode');
+                    } else {
+                        document.body.classList.remove('dark-mode');
+                    }
+                    
+                    // Format date for display
+                    function formatDate(dateString) {
+                        const date = new Date(dateString);
+                        return date.toLocaleDateString();
+                    }
+                    
+                    return div('.container', [
+                        div('header', [
+                            div('.logo', ['dotolist']),
+                            div('.controls', [
+                                button('#theme-toggle', isDark ? 'Light Mode' : 'Dark Mode'),
+                                a('.github-link', {href: '#'}, ['GitHub']),
+                                button('#export-btn', 'Export'),
+                                button('#import-btn', 'Import')
+                            ])
+                        ]),
+                        div('.search-container', [
+                            input('.search-box#task-input', {
+                                attrs: {type: 'text', placeholder: 'Add a new task...'}
+                            })
+                        ]),
+                        div('.task-list#task-list', [
+                            tasks.length === 0 
+                                ? div('.empty-state#empty-state', [
+                                    h3('No tasks yet'),
+                                    p('Add your first task to get started')
+                                ])
+                                : tasks.map(task => {
+                                    const isCompleted = task.completed;
+                                    const isRejected = task.rejected;
+                                    const isWorkedOn = task.workedOn;
+                                    
+                                    return div('.task', {
+                                        dataset: {id: task.id},
+                                        class: {
+                                            'completed': isCompleted,
+                                            'rejected': isRejected,
+                                            'worked-on': isWorkedOn
+                                        }
+                                    }, [
+                                        div('.task-header', [
+                                            div('.task-name', [task.name]),
+                                            div('.task-actions', [
+                                                button('.action-btn.complete-btn', [
+                                                    span('✓ '), 'Complete'
+                                                ]),
+                                                button('.action-btn.reject-btn', [
+                                                    span('✕ '), 'Reject'
+                                                ]),
+                                                button('.action-btn.work-btn', [
+                                                    span('⚙️ '), 'Work on it'
+                                                ])
+                                            ])
+                                        ]),
+                                        div('.task-details', {
+                                            class: {show: detailsVisibility[task.id]}
+                                        }, [
+                                            div('.details-grid', [
+                                                div('.detail-item', [
+                                                    div('.detail-label', ['Created']),
+                                                    div('.detail-value', [formatDate(task.createdAt)])
+                                                ]),
+                                                div('.detail-item', [
+                                                    div('.detail-label', ['Days Worked']),
+                                                    div('.detail-value', [task.daysWorked.length])
+                                                ]),
+                                                div('.detail-item', [
+                                                    div('.detail-label', ['Current Streak']),
+                                                    div('.detail-value', [`${task.streak} days`])
+                                                ]),
+                                                div('.detail-item', [
+                                                    div('.detail-label', ['Max Streak']),
+                                                    div('.detail-value', [`${task.maxStreak} days`])
+                                                ])
+                                            ])
+                                        ])
+                                    ]);
+                                })
+                        ])
+                    ]);
+                });
+            
+            return {
+                DOM: vtree$
+            };
+        }
+
+        run(main, {
+            DOM: makeDOMDriver('#app')
+        });
+    </script>
+</body>
+</html>
